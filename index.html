@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>动态二次函数智能体</title>
+    <!-- Use Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #dbeafe 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.1);
+            padding: 2.5rem;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 1200px;
+        }
+        canvas {
+            background-color: #f7f9fd;
+            border-radius: 1rem;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06);
+            border: 2px solid #e2e8f0;
+            width: 100%;
+            height: 500px;
+        }
+        .controls {
+            flex-shrink: 0;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            background-color: #f1f5f9;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+        .slider-group {
+            display: flex;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .slider-group label {
+            width: 2rem;
+            font-weight: bold;
+            color: #4a5568;
+            font-size: 1rem;
+            text-align: center;
+        }
+        .slider-group input[type="range"] {
+            flex-grow: 1;
+            -webkit-appearance: none;
+            height: 8px;
+            background: #d1d5db;
+            border-radius: 5px;
+            outline: none;
+        }
+        .slider-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #4f46e5;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            transition: background-color 0.3s ease;
+        }
+        .slider-group input[type="range"]::-webkit-slider-thumb:hover {
+            background: #4338ca;
+        }
+        #info {
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            width: 100%;
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: #4a5568;
+        }
+        #info span {
+            font-weight: bold;
+            color: #2d3748;
+        }
+        .chat-section {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        #ai-response {
+            flex-grow: 1;
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            overflow-y: auto;
+            min-height: 150px;
+            margin-top: 1rem;
+        }
+        @media (min-width: 1024px) {
+            .container {
+                flex-direction: row;
+                gap: 2rem;
+            }
+            .left-panel, .right-panel {
+                flex: 1;
+            }
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border-left-color: #4f46e5;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="left-panel flex flex-col items-center">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 mb-6 text-center">动态二次函数智能体</h1>
+        <p class="text-gray-600 mb-8 text-center">拖动滑块或输入表达式，观察y = ax² + bx + c图像的变化。</p>
+        <canvas id="quadratic-canvas"></canvas>
+
+        <div class="w-full max-w-[600px] mt-8">
+            <div class="relative w-full mb-4">
+                <input type="text" id="expression-input" placeholder="输入函数表达式，例如：2x^2 - 3x + 1" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+                <button id="update-btn" class="absolute inset-y-0 right-0 my-1 mr-1 px-4 py-1 text-white bg-blue-500 rounded-lg hover:bg-blue-600 transition-all">更新</button>
+            </div>
+            
+            <div class="controls w-full">
+                <!-- Sliders for a, b, c -->
+                <div class="slider-group">
+                    <label for="slider-a">a</label>
+                    <input type="range" id="slider-a" min="-2" max="2" value="1" step="0.1">
+                    <span id="value-a" class="ml-4 font-bold text-gray-700">1.0</span>
+                </div>
+                <div class="slider-group">
+                    <label for="slider-b">b</label>
+                    <input type="range" id="slider-b" min="-5" max="5" value="0" step="0.1">
+                    <span id="value-b" class="ml-4 font-bold text-gray-700">0.0</span>
+                </div>
+                <div class="slider-group">
+                    <label for="slider-c">c</label>
+                    <input type="range" id="slider-c" min="-5" max="5" value="0" step="0.1">
+                    <span id="value-c" class="ml-4 font-bold text-gray-700">0.0</span>
+                </div>
+            </div>
+        </div>
+        
+        <div id="info" class="w-full max-w-[600px] mt-6">
+            <p>当前函数表达式：<span id="expression-display"></span></p>
+            <p>顶点坐标：<span id="vertex-display"></span></p>
+            <p>对称轴：<span id="axis-display"></span></p>
+        </div>
+    </div>
+    
+    <div class="right-panel flex flex-col items-center mt-8 lg:mt-0">
+        <h2 class="text-2xl font-bold text-gray-800 mb-4">智能问答</h2>
+        <div class="chat-section w-full max-w-[600px]">
+            <textarea id="question-input" rows="4" placeholder="向智能体提问任何初中数学问题，例如：什么是抛物线？" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
+            <button id="ask-btn" class="w-full mt-4 px-6 py-3 text-white bg-green-600 rounded-xl hover:bg-green-700 transition-all shadow-lg">提问</button>
+            
+            <div id="ai-response" class="mt-6">
+                <p class="text-gray-500">您的提问结果会显示在这里。</p>
+            </div>
+            <div id="loading-spinner" class="hidden justify-center items-center mt-4">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Get HTML elements
+    const canvas = document.getElementById('quadratic-canvas');
+    const ctx = canvas.getContext('2d');
+    const expressionInput = document.getElementById('expression-input');
+    const updateBtn = document.getElementById('update-btn');
+    const sliderA = document.getElementById('slider-a');
+    const sliderB = document.getElementById('slider-b');
+    const sliderC = document.getElementById('slider-c');
+    const valueA = document.getElementById('value-a');
+    const valueB = document.getElementById('value-b');
+    const valueC = document.getElementById('value-c');
+    const expressionDisplay = document.getElementById('expression-display');
+    const vertexDisplay = document.getElementById('vertex-display');
+    const axisDisplay = document.getElementById('axis-display');
+    const questionInput = document.getElementById('question-input');
+    const askBtn = document.getElementById('ask-btn');
+    const aiResponse = document.getElementById('ai-response');
+    const loadingSpinner = document.getElementById('loading-spinner');
+
+    // Canvas parameters
+    let scaleX = 50;
+    let scaleY = 50;
+    let originX, originY;
+    const dpr = window.devicePixelRatio || 1;
+
+    // Adjust canvas size and origin for high-DPI screens
+    function resizeCanvas() {
+        canvas.width = canvas.offsetWidth * dpr;
+        canvas.height = canvas.offsetHeight * dpr;
+        ctx.scale(dpr, dpr);
+        originX = canvas.width / 2 / dpr;
+        originY = canvas.height / 2 / dpr;
+        draw();
+    }
+
+    // Draw coordinate axes
+    function drawAxes() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(originX, originY);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1 / dpr;
+
+        // X and Y axes
+        ctx.beginPath();
+        ctx.moveTo(-originX, 0);
+        ctx.lineTo(canvas.width / dpr - originX, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -originY);
+        ctx.lineTo(0, canvas.height / dpr - originY);
+        ctx.stroke();
+
+        // Grid lines
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1 / dpr;
+        for (let i = 1; i * scaleX < canvas.width / 2 / dpr; i++) {
+            ctx.beginPath();
+            ctx.moveTo(i * scaleX, -originY);
+            ctx.lineTo(i * scaleX, canvas.height / dpr - originY);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-i * scaleX, -originY);
+            ctx.lineTo(-i * scaleX, canvas.height / dpr - originY);
+            ctx.stroke();
+        }
+        for (let i = 1; i * scaleY < canvas.height / 2 / dpr; i++) {
+            ctx.beginPath();
+            ctx.moveTo(-originX, i * scaleY);
+            ctx.lineTo(canvas.width / dpr - originX, i * scaleY);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-originX, -i * scaleY);
+            ctx.lineTo(canvas.width / dpr - originX, -i * scaleY);
+            ctx.stroke();
+        }
+
+        // Ticks
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px Inter';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let i = 1; i * scaleX < canvas.width / 2 / dpr; i++) {
+            ctx.fillText(i, i * scaleX, 5);
+            ctx.fillText(-i, -i * scaleX, 5);
+        }
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (let i = 1; i * scaleY < canvas.height / 2 / dpr; i++) {
+            ctx.fillText(i, 5, -i * scaleY);
+            ctx.fillText(-i, 5, i * scaleY);
+        }
+        ctx.fillText('0', -15, 15);
+
+        ctx.restore();
+    }
+
+    // Draw the quadratic function
+    function drawQuadraticFunction(a, b, c) {
+        ctx.save();
+        ctx.translate(originX, originY);
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 2 / dpr;
+
+        ctx.beginPath();
+        
+        const startX = -canvas.width / 2 / scaleX / dpr;
+        const endX = canvas.width / 2 / scaleX / dpr;
+        const step = (endX - startX) / (canvas.width / dpr);
+
+        if (a !== 0) {
+            for (let x = startX; x <= endX; x += step) {
+                const y = a * x * x + b * x + c;
+                const canvasX = x * scaleX;
+                const canvasY = -y * scaleY;
+                if (x === startX) {
+                    ctx.moveTo(canvasX, canvasY);
+                } else {
+                    ctx.lineTo(canvasX, canvasY);
+                }
+            }
+        } else {
+            const y1 = b * startX + c;
+            const y2 = b * endX + c;
+            ctx.moveTo(startX * scaleX, -y1 * scaleY);
+            ctx.lineTo(endX * scaleX, -y2 * scaleY);
+        }
+        
+        ctx.stroke();
+        ctx.restore();
+    }
+    
+    // Draw key points like vertex and axis
+    function drawKeyPoints(a, b, c) {
+        if (a === 0) return;
+
+        ctx.save();
+        ctx.translate(originX, originY);
+
+        const vertexX = -b / (2 * a);
+        const vertexY = a * Math.pow(vertexX, 2) + b * vertexX + c;
+        const canvasVertexX = vertexX * scaleX;
+        const canvasVertexY = -vertexY * scaleY;
+
+        // Draw vertex point
+        ctx.beginPath();
+        ctx.arc(canvasVertexX, canvasVertexY, 4, 0, 2 * Math.PI);
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+        ctx.font = '12px Inter';
+        ctx.fillStyle = '#1e293b';
+        ctx.fillText(`(${formatNumber(-b / (2 * a), 2)}, ${formatNumber(vertexY, 2)})`, canvasVertexX + 10, canvasVertexY - 10);
+        
+        // Draw axis of symmetry
+        ctx.beginPath();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = '#6366f1';
+        ctx.moveTo(canvasVertexX, -originY);
+        ctx.lineTo(canvasVertexX, originY);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+    
+    // Render all elements
+    function draw() {
+        const a = parseFloat(sliderA.value);
+        const b = parseFloat(sliderB.value);
+        const c = parseFloat(sliderC.value);
+
+        // Update display values
+        valueA.textContent = a.toFixed(1);
+        valueB.textContent = b.toFixed(1);
+        valueC.textContent = c.toFixed(1);
+        
+        let expression = '';
+        if (a !== 0) {
+            expression += `${formatNumber(a, 1)}x²`;
+            if (b > 0) expression += ` + ${formatNumber(b, 1)}x`;
+            if (b < 0) expression += ` - ${formatNumber(Math.abs(b), 1)}x`;
+            if (c > 0) expression += ` + ${formatNumber(c, 1)}`;
+            if (c < 0) expression += ` - ${formatNumber(Math.abs(c), 1)}`;
+            
+            const vertexX = -b / (2 * a);
+            const vertexY = a * Math.pow(vertexX, 2) + b * vertexX + c;
+            vertexDisplay.textContent = `(${vertexX.toFixed(2)}, ${vertexY.toFixed(2)})`;
+            axisDisplay.textContent = `x = ${vertexX.toFixed(2)}`;
+        } else {
+            // Case for linear function (a=0)
+            expression += `${formatNumber(b, 1)}x`;
+            if (c > 0) expression += ` + ${formatNumber(c, 1)}`;
+            if (c < 0) expression += ` - ${formatNumber(Math.abs(c), 1)}`;
+            vertexDisplay.textContent = '无 (一次函数)';
+            axisDisplay.textContent = '无 (一次函数)';
+        }
+        
+        expressionDisplay.textContent = `y = ${expression}`;
+
+        drawAxes();
+        drawQuadraticFunction(a, b, c);
+        drawKeyPoints(a, b, c);
+    }
+    
+    // Helper function to format numbers (remove .0)
+    function formatNumber(num, precision) {
+        if (num === 0) return '0';
+        const fixedNum = num.toFixed(precision);
+        if (fixedNum.endsWith('.0')) {
+            return fixedNum.substring(0, fixedNum.length - 2);
+        }
+        return fixedNum;
+    }
+    
+    // Function to parse the user's string input and update sliders
+    function parseExpression() {
+        const expr = expressionInput.value.replace(/\s+/g, '');
+        let a = 0, b = 0, c = 0;
+
+        const aMatch = expr.match(/(-?\d*\.?\d*)x\^?2/);
+        if (aMatch) {
+            if (aMatch[1] === '-') a = -1;
+            else if (aMatch[1] === '') a = 1;
+            else a = parseFloat(aMatch[1]);
+        }
+        const bMatch = expr.match(/([+-]?\d*\.?\d*)x(?!^2)/);
+        if (bMatch) {
+            if (bMatch[1] === '+') b = 1;
+            else if (bMatch[1] === '-') b = -1;
+            else b = parseFloat(bMatch[1]);
+        }
+        const cMatch = expr.match(/([+-]?\d+\.?\d*)$/);
+        if (cMatch) {
+            c = parseFloat(cMatch[1]);
+        }
+        
+        sliderA.value = a;
+        sliderB.value = b;
+        sliderC.value = c;
+        draw();
+    }
+
+    // Function to handle AI query
+    async function askAI() {
+        const prompt = questionInput.value.trim();
+        if (!prompt) return;
+
+        aiResponse.innerHTML = '';
+        loadingSpinner.classList.remove('hidden');
+        loadingSpinner.classList.add('flex');
+        askBtn.disabled = true;
+
+        const systemPrompt = "你是一位专业的初中数学老师，请用清晰、易懂的语言回答问题，如果需要解释概念，请结合具体的例子。不要使用LaTeX或数学公式。";
+        const userQuery = prompt;
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+        const payload = {
+            contents: [{ parts: [{ text: userQuery }] }],
+            tools: [{ "google_search": {} }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+        };
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+
+            if (candidate && candidate.content?.parts?.[0]?.text) {
+                let text = candidate.content.parts[0].text;
+                let sources = [];
+                const groundingMetadata = candidate.groundingMetadata;
+                if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                    sources = groundingMetadata.groundingAttributions.map(attribution => ({
+                        uri: attribution.web?.uri,
+                        title: attribution.web?.title,
+                    })).filter(source => source.uri && source.title);
+                }
+
+                aiResponse.innerHTML = `<p>${text}</p>`;
+                if (sources.length > 0) {
+                    aiResponse.innerHTML += `<p class="mt-4 text-gray-500 text-sm">信息来源:</p>`;
+                    sources.forEach(source => {
+                        aiResponse.innerHTML += `<a href="${source.uri}" target="_blank" class="text-blue-500 hover:underline text-sm block">${source.title}</a>`;
+                    });
+                }
+            } else {
+                aiResponse.innerHTML = '<p class="text-red-500">无法获取有效的回答，请重试。</p>';
+            }
+
+        } catch (error) {
+            console.error('API call failed:', error);
+            aiResponse.innerHTML = `<p class="text-red-500">请求失败，请检查网络或稍后重试。</p>`;
+        } finally {
+            loadingSpinner.classList.add('hidden');
+            askBtn.disabled = false;
+        }
+    }
+    
+    // Add event listeners
+    sliderA.addEventListener('input', draw);
+    sliderB.addEventListener('input', draw);
+    sliderC.addEventListener('input', draw);
+    updateBtn.addEventListener('click', parseExpression);
+    expressionInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            parseExpression();
+        }
+    });
+    askBtn.addEventListener('click', askAI);
+    window.addEventListener('resize', resizeCanvas);
+
+    // Initial draw on window load
+    window.onload = function() {
+        resizeCanvas();
+    }
+</script>
+</body>
+</html>
